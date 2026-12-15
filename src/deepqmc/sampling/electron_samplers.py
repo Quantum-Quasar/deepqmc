@@ -18,7 +18,7 @@ from ..types import (
     SamplerState,
     Stats,
 )
-from ..utils import split_dict
+from ..utils import better_where, split_dict
 from .base import ElectronSampler
 from .electron_sample_initializers import ElectronSampleInitializer
 
@@ -84,17 +84,18 @@ class MetropolisSampler(ElectronSampler):
         return self._update(state, params, R)
 
     def init(self, rng: KeyArray, params: Params, n: int, R: jax.Array) -> SamplerState:
+        r = self.sample_initializer(
+            jax.random.split(rng, n),
+            self.hamil.mol.charges,
+            self.hamil.ns_valence,
+            R,
+            self.hamil.n_up,
+            self.hamil.n_down,
+        )
         state = {
-            'r': self.sample_initializer(
-                jax.random.split(rng, n),
-                self.hamil.mol.charges,
-                self.hamil.ns_valence,
-                R,
-                self.hamil.n_up,
-                self.hamil.n_down,
-            ),
+            'r': r,
             'age': jnp.zeros(n, jnp.int32),
-            'tau': jnp.array(self.initial_tau),
+            'tau': jnp.array(self.initial_tau, dtype=r.dtype),
         }
 
         return self._update(state, params, R)
@@ -118,9 +119,9 @@ class MetropolisSampler(ElectronSampler):
         accepted = log_prob > jnp.log(jax.random.uniform(rng, log_prob.shape))
         if max_age is not None:
             accepted |= state['age'] >= max_age
-        acceptance = accepted.astype(int).sum() / accepted.shape[0]
+        acceptance = jnp.mean(accepted)
         prop['tau'] = state['tau'] / (
-            target_acceptance / jnp.max(jnp.stack([acceptance, jnp.array(0.05)]))
+            target_acceptance / jnp.maximum(acceptance, 0.05)
             if target_acceptance is not None
             else 1
         )
@@ -131,7 +132,7 @@ class MetropolisSampler(ElectronSampler):
         )
         state = {
             **jax.tree.map(
-                lambda xp, x: jax.vmap(jnp.where)(accepted, xp, x), prop, state
+                lambda xp, x: better_where(accepted, xp, x), prop, state
             ),
             **other,
         }

@@ -110,15 +110,20 @@ class Potential(Protocol):
 
 
 def nuclear_energy(phys_conf: PhysicalConfiguration, ns_valence: jax.Array) -> Energy:
-    coulombs = triu_flat(ns_valence[:, None] * ns_valence) / pairwise_self_distance(
-        phys_conf.R
-    )
-    return coulombs.sum()
+    n = phys_conf.R.shape[-2]
+    i, j = jnp.triu_indices(n, k=1)
+    diffs = phys_conf.R[..., i, :] - phys_conf.R[..., j, :]
+    eps = jnp.finfo(diffs.dtype).eps
+    inv_dists = jax.lax.rsqrt(eps + (diffs * diffs).sum(axis=-1))
+    return ((ns_valence[i] * ns_valence[j]) * inv_dists).sum()
 
 
 def electronic_potential(phys_conf: PhysicalConfiguration) -> Energy:
-    dists = pairwise_self_distance(phys_conf.r)
-    return (1 / dists).sum(axis=-1)
+    n = phys_conf.r.shape[-2]
+    i, j = jnp.triu_indices(n, k=1)
+    diffs = phys_conf.r[..., i, :] - phys_conf.r[..., j, :]
+    eps = jnp.finfo(diffs.dtype).eps
+    return jax.lax.rsqrt(eps + (diffs * diffs).sum(axis=-1)).sum(axis=-1)
 
 
 class NuclearCoulombPotential(Potential):
@@ -148,9 +153,8 @@ def reverse_forward_laplacian(
         n_coord = len(x)
         grad_f = jax.grad(f)
         df, grad_f_jvp = jax.linearize(grad_f, x)
-        eye = jnp.eye(n_coord)
-        d2f = lambda i, val: val + grad_f_jvp(eye[i])[i]
-        d2f_sum = jax.lax.fori_loop(0, n_coord, d2f, 0.0)
+        eye = jnp.eye(n_coord, dtype=x.dtype)
+        d2f_sum = jnp.trace(jax.vmap(grad_f_jvp)(eye))
         return d2f_sum, df
 
     return lap

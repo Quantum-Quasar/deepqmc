@@ -6,7 +6,7 @@ import jax.numpy as jnp
 
 from ..geom import pairwise_diffs, pairwise_self_distance
 from ..types import Psi
-from ..utils import flatten, triu_flat
+from ..utils import norm
 
 __all__ = ['NeuralNetworkWaveFunction']
 
@@ -125,9 +125,15 @@ class NeuralNetworkWaveFunction(hk.Module):
         return self.backflow_op(xs, fs_mult, fs_add, dists_nuc)
 
     def __call__(self, phys_conf, return_mos=False):
-        diffs_nuc = pairwise_diffs(phys_conf.r, phys_conf.R)
-        dists_nuc = jnp.sqrt(diffs_nuc[..., -1])
-        dists_elec = pairwise_self_distance(phys_conf.r, full=True)
+        need_dists_nuc = (
+            self.cusp_nuclei is not None
+            or (self.omni is not None and self.backflow_transform in ('add', 'both'))
+        )
+        dists_nuc = (
+            jnp.sqrt(pairwise_diffs(phys_conf.r, phys_conf.R)[..., -1])
+            if need_dists_nuc
+            else None
+        )
         jastrow, fs, nuc_params = (
             self.omni(phys_conf) if self.omni else (None, None, None)
         )
@@ -139,8 +145,10 @@ class NeuralNetworkWaveFunction(hk.Module):
         )
         orb_up, orb_down = orb_up[:, : self.n_up], orb_down[:, self.n_up :]
         if fs is not None:
-            orb_up = self._backflow_op(orb_up, fs[0], dists_nuc[: self.n_up])
-            orb_down = self._backflow_op(orb_down, fs[1], dists_nuc[self.n_up :])
+            dists_nuc_up = dists_nuc[: self.n_up] if dists_nuc is not None else None
+            dists_nuc_dn = dists_nuc[self.n_up :] if dists_nuc is not None else None
+            orb_up = self._backflow_op(orb_up, fs[0], dists_nuc_up)
+            orb_down = self._backflow_op(orb_down, fs[1], dists_nuc_dn)
         if return_mos:
             return orb_up, orb_down
         if self.full_determinant:
@@ -159,11 +167,14 @@ class NeuralNetworkWaveFunction(hk.Module):
         log_psi = jnp.log(jnp.abs(psi)) + xs_shift
         sign_psi = jax.lax.stop_gradient(jnp.sign(psi))
         if self.cusp_electrons:
+            r_up, r_dn = phys_conf.r[: self.n_up], phys_conf.r[self.n_up :]
             same_dists = jnp.concatenate(
-                [triu_flat(dists_elec[idxs, idxs]) for idxs in self.spin_slices],
+                [pairwise_self_distance(r_up), pairwise_self_distance(r_dn)],
                 axis=-1,
             )
-            anti_dists = flatten(dists_elec[: self.n_up, self.n_up :])
+            anti_dists = norm(
+                r_up[:, None, :] - r_dn[None, :, :], safe=True
+            ).reshape(-1)
             log_psi += self.cusp_electrons(same_dists, anti_dists)
         if self.cusp_nuclei:
             log_psi += self.cusp_nuclei(dists_nuc)
