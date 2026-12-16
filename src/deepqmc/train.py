@@ -17,6 +17,7 @@ from .conf.custom_resolvers import process_idx_suffix
 from .ewm import init_multi_mol_multi_state_ewm
 from .exceptions import NanError, TrainingBlowup, TrainingCrash
 from .fit import fit_wf
+from .geom import pairwise_self_distance
 from .hamil import MolecularHamiltonian
 from .log import CheckpointStore, H5Logger, MetricLogger, TensorboardMetricLogger
 from .loss import LossFunctionFactory, create_loss_fn
@@ -29,7 +30,6 @@ from .observable import (
 )
 from .optimizer import NoOptimizer
 from .parallel import pmap_pmean, split_on_devices, split_rng_key_to_devices
-from .physics import pairwise_self_distance
 from .pretrain.pretraining import pretrain
 from .pretrain.pyscfext import compute_scf_solution
 from .sampling import equilibrate, initialize_sampler_state

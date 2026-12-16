@@ -8,8 +8,8 @@ from jax import lax
 
 from deepqmc.sampling.sampling_utils import clean_force
 
+from ..geom import pairwise_self_distance
 from ..hamil import MolecularHamiltonian
-from ..physics import pairwise_self_distance
 from ..types import (
     KeyArray,
     ParametrizedWaveFunction,
@@ -131,9 +131,7 @@ class MetropolisSampler(ElectronSampler):
             split_dict(d, lambda k: k in self.WALKER_STATE) for d in (prop, state)
         )
         state = {
-            **jax.tree.map(
-                lambda xp, x: better_where(accepted, xp, x), prop, state
-            ),
+            **jax.tree.map(lambda xp, x: better_where(accepted, xp, x), prop, state),
             **other,
         }
         return state, acceptance

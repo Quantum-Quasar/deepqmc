@@ -132,9 +132,9 @@ def MolecularGraphEdgeBuilder(n_nuc, n_up, n_down, edge_types, *, self_interacti
             builders['uu'](pc.r[:n_up], pc.r[:n_up]),
             builders['dd'](pc.r[n_up:], pc.r[n_up:]),
         ),
-        'anti': lambda pc: (
-            lambda du: AntiGraphEdges(du, -du.swapaxes(-3, -2))
-        )(builders['du'](pc.r[n_up:], pc.r[:n_up])),
+        'anti': lambda pc: (lambda du: AntiGraphEdges(du, -du.swapaxes(-3, -2)))(
+            builders['du'](pc.r[n_up:], pc.r[:n_up])
+        ),
         'up': lambda pc: UpGraphEdges(builders['up'](pc.r[:n_up], pc.r)),
         'down': lambda pc: DownGraphEdges(builders['down'](pc.r[n_up:], pc.r)),
     }

@@ -6,7 +6,7 @@ import jax
 import jax.numpy as jnp
 import jax_dataclasses as jdc
 
-from .geom.general import pairwise_distance, pairwise_self_distance
+from .geom.general import pairwise_distance
 from .types import (
     Energy,
     KeyArray,
@@ -16,7 +16,6 @@ from .types import (
     Psi,
     WaveFunction,
 )
-from .utils import triu_flat
 
 __all__ = ()
 

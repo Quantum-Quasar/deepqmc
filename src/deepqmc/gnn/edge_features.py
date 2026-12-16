@@ -72,7 +72,7 @@ class DistancePowerEdgeFeature(EdgeFeature):
             assert eps is not None
         self._powers_list = [float(p) for p in powers]
         self._all_pos = all(p > 0 for p in self._powers_list)
-        self._is_unit = (self._powers_list == [1.0])
+        self._is_unit = self._powers_list == [1.0]
         self.powers = jnp.asarray(powers)
         self.eps = eps or 0.0
         self.log_rescale = log_rescale
@@ -170,16 +170,21 @@ class CombinedEdgeFeature(EdgeFeature):
 
     def __call__(self, d: jax.Array) -> jax.Array:
         r = norm(d, safe=True) if self._n_norm_users >= 2 else None
-        log1p_r = (
-            jnp.log1p(r)
-            if r is not None and self._n_log1p_users >= 2
-            else None
-        )
+        log1p_r = jnp.log1p(r) if r is not None and self._n_log1p_users >= 2 else None
         return jnp.concatenate(
             [
-                f._call_with_cache(d, r=r, log1p_r=log1p_r)
-                if hasattr(f, '_call_with_cache')
-                else f(d)
+                (
+                    f._call_with_cache(d, r=r, log1p_r=log1p_r)
+                    if isinstance(
+                        f,
+                        (
+                            DifferenceEdgeFeature,
+                            DistancePowerEdgeFeature,
+                            GaussianEdgeFeature,
+                        ),
+                    )
+                    else f(d)
+                )
                 for f in self.features
             ],
             axis=-1,

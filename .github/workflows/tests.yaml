@@ -33,6 +33,7 @@ jobs:
           JAX_PLATFORM_NAME: cpu
           JAX_ENABLE_X64: "True"
       - uses: codecov/codecov-action@v5
+        if: github.repository == 'deepqmc/deepqmc'
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           fail_ci_if_error: true

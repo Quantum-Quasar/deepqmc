@@ -125,9 +125,8 @@ class NeuralNetworkWaveFunction(hk.Module):
         return self.backflow_op(xs, fs_mult, fs_add, dists_nuc)
 
     def __call__(self, phys_conf, return_mos=False):
-        need_dists_nuc = (
-            self.cusp_nuclei is not None
-            or (self.omni is not None and self.backflow_transform in ('add', 'both'))
+        need_dists_nuc = self.cusp_nuclei is not None or (
+            self.omni is not None and self.backflow_transform in ('add', 'both')
         )
         dists_nuc = (
             jnp.sqrt(pairwise_diffs(phys_conf.r, phys_conf.R)[..., -1])
@@ -172,9 +171,9 @@ class NeuralNetworkWaveFunction(hk.Module):
                 [pairwise_self_distance(r_up), pairwise_self_distance(r_dn)],
                 axis=-1,
             )
-            anti_dists = norm(
-                r_up[:, None, :] - r_dn[None, :, :], safe=True
-            ).reshape(-1)
+            anti_dists = norm(r_up[:, None, :] - r_dn[None, :, :], safe=True).reshape(
+                -1
+            )
             log_psi += self.cusp_electrons(same_dists, anti_dists)
         if self.cusp_nuclei:
             log_psi += self.cusp_nuclei(dists_nuc)
